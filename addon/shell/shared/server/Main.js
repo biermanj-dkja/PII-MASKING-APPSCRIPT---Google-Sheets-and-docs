@@ -43,24 +43,34 @@ function pmuHost(method, args) {
     readKeyRecord: function () { return readKeyRecord_(); },
     addToKeyRecord: function () { return changeKeyRecord_(function (r) { return KeyRecord.addOutput(r, args); }); },
     removeFromKeyRecord: function () { return changeKeyRecord_(function (r) { return KeyRecord.removeOutput(r, args); }); },
-    showSharedProjectPicker: function () {
-      var page = HtmlService.createHtmlOutputFromFile('Picker').setWidth(900).setHeight(600);
-      host_().ui().showModalDialog(page, 'Open a project a colleague shared');
-      return true;
-    }
+    showSharedProjectPicker: function () { return showPicker_('project', 'Open a project a colleague shared'); },
+    showThisFilePicker: function () { return showPicker_('this-file', 'Let the add-on check this file'); }
   };
+  // Server files in sheets/ or docs/ may add methods. They cannot replace the ones above.
+  if (typeof hostMethods_ === 'function') {
+    var extra = hostMethods_();
+    Object.keys(extra).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(methods, k)) methods[k] = extra[k]; });
+  }
   try {
     if (!Object.prototype.hasOwnProperty.call(methods, method)) throw hostError_('bad-request', 'The panel asked for something this add-on does not know.');
-    return { ok: true, value: methods[method]() };
+    return { ok: true, value: methods[method](args || {}) };
   } catch (e) {
     if (e && e.pmuCode) return { ok: false, error: { code: e.pmuCode, message: e.message, details: e.pmuDetails || null } };
     return { ok: false, error: { code: 'internal', message: 'Something unexpected went wrong while reading or updating this file. Nothing was marked complete. Try again.', details: null } };
   }
 }
 
+/** Opens Google's file picker. mode: 'project' (a shared project) or 'this-file' (only the open file). */
+function showPicker_(mode, title) {
+  var page = HtmlService.createHtmlOutputFromFile('Picker').setWidth(900).setHeight(600);
+  page.append('<script>startPicker(' + JSON.stringify(mode) + ');</script>');
+  host_().ui().showModalDialog(page, title);
+  return true;
+}
+
 /** Called only by the separate file-picker window, which never holds a passphrase or a key. */
 function pmuPickerSettings() {
-  return { token: ScriptApp.getOAuthToken(), appId: PMU_CONFIG.cloudProjectNumber, apiKey: PMU_CONFIG.pickerApiKey };
+  return { token: ScriptApp.getOAuthToken(), appId: PMU_CONFIG.cloudProjectNumber, apiKey: PMU_CONFIG.pickerApiKey, fileId: host_().fileId() };
 }
 
 function hostError_(code, message, details) {

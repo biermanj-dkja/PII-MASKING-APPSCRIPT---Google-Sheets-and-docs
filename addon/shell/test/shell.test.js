@@ -19,7 +19,7 @@ const url = (n) => 'https://docs.google.com/spreadsheets/d/masked_file_' + n + '
 const add = (projectId, n, label) => ({ projectId, label: label || 'Fall roster', keyVersion: n, url: url(n) });
 
 /** One add-on open in one file, with the real server code and the real library over stand-ins. */
-function open(kind, google, fileId) {
+function open(kind, google, fileId, more) {
   const g = google || new FakeGoogle();
   const file = (kind === 'docs' ? fakeDocument : fakeSpreadsheet)(fileId || 'original_file_01');
   const library = g.session(ANN, kind);
@@ -29,6 +29,7 @@ function open(kind, google, fileId) {
   };
   vm.createContext(context);
   for (const f of ['shared/server/KeyRecord.js', 'shared/server/Main.js', kind + '/Host.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), context, { filename: f });
+  if (more) vm.runInContext(more, context);
   const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const ask = (fn) => (method, args) => new Promise((resolve, reject) => {
     flow.safeToSend(args, [PASS]);
@@ -180,6 +181,31 @@ test('a failed check of the masked file stops the run before the original is tou
   await assert.rejects(flow.saveOutput({ call: a.call, host: a.host, core, passphrase: PASS, project: null, built: k1, write: async () => {}, verify: async () => { throw new Error('leak'); } }));
   assert.equal((await a.host('readKeyRecord')).record, null);
   assert.equal((await a.call('findUnfinishedRun')).step, 'file-created');
+});
+
+test('an add-on can add host methods but not replace the shared ones', async () => {
+  const a = open('sheets', null, null, `function hostMethods_() { return {
+    echo: function (args) { return args.x; }, info: function () { return 'replaced'; },
+    fail: function () { throw hostError_('mine', 'Plain words'); }, crash: function () { throw new Error('Ada'); }
+  }; }`);
+  assert.equal(await a.host('echo', { x: 5 }), 5);
+  assert.equal((await a.host('info')).kind, 'sheets');
+  assert.equal(await codeOf(a.host('fail')), 'mine');
+  await assert.rejects(a.host('crash'), (e) => e.pmuCode === 'internal' && !/Ada/.test(e.message));
+  assert.equal(await codeOf(open('docs').host('echo')), 'bad-request');
+});
+
+test('workflow files are built in, with outside libraries first, for their own add-on only', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmu-'));
+  fs.mkdirSync(path.join(dir, 'src/sheets/panel/vendor'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'src/sheets/panel/vendor/z.js'), 'var VENDOR_MARK = "</script>";');
+  fs.writeFileSync(path.join(dir, 'src/sheets/panel/a.js'), 'var SCREEN_MARK = 1;');
+  const out = build('production', { config: CONFIG, source: path.join(dir, 'src'), out: path.join(dir, 'out') });
+  const sheets = fs.readFileSync(path.join(out, 'sheets/Panel.html'), 'utf8'), docs = fs.readFileSync(path.join(out, 'docs/Panel.html'), 'utf8');
+  const at = ['var PmuShell', 'VENDOR_MARK = "<\\/script>"', 'SCREEN_MARK'].map((x) => sheets.indexOf(x));
+  assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], String(at));
+  assert.ok(!/VENDOR_MARK|SCREEN_MARK/.test(docs));
+  fs.rmSync(dir, { recursive: true });
 });
 
 test('the builds are complete, narrow in permissions, and production has no test tools', () => {

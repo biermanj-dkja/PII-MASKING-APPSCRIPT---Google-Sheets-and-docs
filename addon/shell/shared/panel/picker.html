@@ -11,7 +11,10 @@
 <div id="message" role="status" aria-live="polite">Loading Google's file picker...</div>
 <script>
 'use strict';
-var settings = null, pickerLoaded = false;
+var settings = null, pickerLoaded = false, mode = null;
+
+/** The add-on's server code adds a call to this at the end of the page. */
+function startPicker(which) { mode = which; begin(); }
 
 function say(text) { document.getElementById('message').textContent = text; }
 
@@ -24,7 +27,10 @@ function ask(method, args, then) {
 function onPickerScript() { gapi.load('picker', function () { pickerLoaded = true; begin(); }); }
 google.script.run.withSuccessHandler(function (s) { settings = s; begin(); }).withFailureHandler(function () { say('The add-on could not open the file picker.'); }).pmuPickerSettings();
 
-function begin() { if (settings && pickerLoaded) pickFolder(); }
+function begin() {
+  if (!settings || !pickerLoaded || !mode) return;
+  if (mode === 'this-file') pickThisFile(); else pickFolder();
+}
 
 function show(view, title, picked) {
   var builder = new google.picker.PickerBuilder().addView(view).setTitle(title).setOAuthToken(settings.token).setAppId(settings.appId)
@@ -34,6 +40,14 @@ function show(view, title, picked) {
     });
   if (settings.apiKey) builder.setDeveloperKey(settings.apiKey);
   builder.build().setVisible(true);
+}
+
+/** Picking the open file lets the add-on read it through Google's Sheets or Docs service, with no wider permission. */
+function pickThisFile() {
+  say('Choose the file you have open. It is the only one listed.');
+  show(new google.picker.DocsView().setFileIds(settings.fileId), 'Choose the file you have open', function (fileId) {
+    say(fileId === settings.fileId ? 'Done. Close this window, then choose "Continue" in the panel.' : 'That is a different file. Close this window and try again.');
+  });
 }
 
 function pickFolder() {
