@@ -1,0 +1,8 @@
+{
+  "libraryScriptId": "PASTE THE LIBRARY'S SCRIPT ID",
+  "libraryVersion": "1",
+  "sheetsScriptId": "PASTE THE SHEETS ADD-ON'S SCRIPT ID",
+  "docsScriptId": "PASTE THE DOCS ADD-ON'S SCRIPT ID",
+  "cloudProjectNumber": "PASTE THE GOOGLE CLOUD PROJECT NUMBER",
+  "pickerApiKey": ""
+}
