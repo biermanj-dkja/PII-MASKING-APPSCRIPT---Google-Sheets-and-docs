@@ -195,6 +195,31 @@ test('an add-on can add host methods but not replace the shared ones', async () 
   assert.equal(await codeOf(open('docs').host('echo')), 'bad-request');
 });
 
+test('a chosen file is remembered only for this file, this kind and this choice', async () => {
+  const saved = new Map(), pages = [];
+  const open1 = (id) => {
+    const a = open('docs', null, id);
+    a.context.CacheService = { getUserCache: () => ({ put: (k, v) => saved.set(k, v), get: (k) => saved.get(k) || null, remove: (k) => saved.delete(k) }) };
+    const page = { setWidth: () => page, setHeight: () => page, append: (t) => pages.push(t) };
+    a.context.HtmlService = { createHtmlOutputFromFile: () => page };
+    a.context.DocumentApp.getUi = () => ({ showModalDialog() {} });
+    return a;
+  };
+  const a = open1('original_doc_001'), b = open1('original_doc_002');
+  const pick = { what: 'sheet', fileId: 'roster_file_0001', name: 'Roster' };
+  await a.host('showFileChooser', { what: 'sheet' });
+  assert.match(pages[0], /startPicker\("sheet"\)/);
+  assert.equal(await a.host('chosenFile', { what: 'sheet' }), null);
+  await a.host('saveChosenFile', pick);
+  assert.deepEqual(await a.host('chosenFile', { what: 'sheet' }), { fileId: pick.fileId, name: 'Roster' });
+  assert.equal(await a.host('chosenFile', { what: 'doc' }), null);
+  assert.equal(await b.host('chosenFile', { what: 'sheet' }), null);
+  await a.host('showFileChooser', { what: 'sheet' });
+  assert.equal(await a.host('chosenFile', { what: 'sheet' }), null);
+  assert.equal(await codeOf(a.host('showFileChooser', { what: '"x' })), 'bad-request');
+  assert.equal(await codeOf(a.host('saveChosenFile', { what: 'doc', fileId: 'x y', name: '' })), 'bad-request');
+});
+
 test('workflow files are built in, with outside libraries first, for their own add-on only', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmu-'));
   fs.mkdirSync(path.join(dir, 'src/sheets/panel/vendor'), { recursive: true });

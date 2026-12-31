@@ -46,8 +46,13 @@ const { build } = require('../build.js');
   await click('Stop after the check'); await page.getByText('Stopped on purpose').waitFor();
   await go('mask'); await heading('Unfinished masked copy'); await shot('4-unfinished');
   await click('Finish it'); await heading('Masked copy finished'); await shot('5-done');
+  // A workflow can supply its own last screen, also after "Finish it".
+  await go('test'); await click('Stop after the key record'); await page.getByText('Stopped on purpose').waitFor(); await go('mask');
+  await heading('Unfinished masked copy');
+  await page.evaluate(() => PmuShell.registerWorkflow('mask', { done: (run, ctx) => ctx.screen('Own screen ' + run.step, []) }));
+  await click('Finish it'); await heading('Own screen complete');
 
-  await go('projects'); await page.getByRole('button', { name: /practice-project/ }).click(); await heading('Unlock');
+  await go('projects'); await page.getByRole('button', { name: /practice-project/ }).last().click(); await heading('Unlock');
   await page.locator('#pass').fill('wrong passphrase!'); await click('Unlock'); await page.getByText("couldn't be unlocked").waitFor(); await shot('6-wrong');
   await page.locator('#pass').fill('practice passphrase only'); await click('Unlock'); await page.getByText('It holds 2 labels').waitFor(); await shot('7-project');
 

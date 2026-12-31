@@ -26,7 +26,8 @@ Any `.js` file placed in `sheets/` or `docs/` becomes server code of that add-on
 ```js
 PmuShell.registerWorkflow('mask', {
   async start(ctx) { /* first screen */ },
-  async resume(run, ctx) { /* review again, then PmuFlow.continueRun with write and verify */ }
+  async resume(run, ctx) { /* review again, then PmuFlow.continueRun with write and verify */ },
+  async done(run, ctx) { /* optional: last screen, for example with the download */ }
 });
 PmuShell.registerWorkflow('restore', { async start(ctx) {} });
 ```
@@ -40,10 +41,10 @@ PmuShell.registerWorkflow('restore', { async start(ctx) {} });
 | `project()` | the open project: `key`, `passphrase`, `keyText`, `keyDigest`, `canExtend`, `isNew`, `label`. Check `canExtend` before masking. |
 | `keyRecord()` | the open file's key record, or `null` |
 | `saveOutput({ built, write, verify, onStep })` | the whole save. `built` is from `PiiCore.buildNextKey`, or `null` if no label is new. `write(file)` fills the empty file. `verify(file)` must read it back and throw unless it is right. |
-| `showDone(run)` | final screen |
+| `showDone(run)` | final screen, or the workflow's own `done` |
 | `run(message, work)`, `screen`, `el`, `p`, `note`, `button`, `link` | page helpers. They never use HTML from data. |
 
-`host` methods: `info`, `readKeyRecord` (`{ record, place, problems }`), `addToKeyRecord`, `removeFromKeyRecord`, `showSharedProjectPicker`, `showThisFilePicker`.
+`host` methods: `info`, `readKeyRecord` (`{ record, place, problems }`), `addToKeyRecord`, `removeFromKeyRecord`, `showSharedProjectPicker`, `showThisFilePicker`, `showFileChooser`, `chosenFile`.
 
 To add your own, define `hostMethods_()` once in a server file in `sheets/` or `docs/`. It returns `{ name: function (args) {} }`. It cannot replace the methods above. Throw `hostError_(code, message, details)` for anything the user should read; other errors become a general message.
 
@@ -56,6 +57,10 @@ To add your own, define `hostMethods_()` once in a server file in `sheets/` or `
 - Check a new project's name against the names found in the file (`checkProjectLabel` with the masking result), because at first only general patterns can be checked.
 - Write contents to the masked file through the Sheets or Docs API with `drive.file`. `SpreadsheetApp.openById` does not work with the narrow permissions here. This adds an address to `urlFetchWhitelist`.
 - With `spreadsheets.currentonly` and `documents.currentonly`, the original can be read only with `SpreadsheetApp` and `DocumentApp`. Google says these permissions are for Apps Script services only. For anything those cannot read, such as people chips, use `showThisFilePicker` first.
+
+## Choosing another file
+
+`host('showFileChooser', { what: 'sheet' | 'doc' })` forgets any earlier choice and opens the picker. The window then tells the user to choose **Continue** in the panel. `host('chosenFile', { what })` returns `{ fileId, name }`, or `null` if nothing was chosen in the last ten minutes. The choice is kept in the user's temporary cache for that open file, because a file name can hold a student's name.
 
 ## Key record in the original
 

@@ -18,10 +18,10 @@ function startPicker(which) { mode = which; begin(); }
 
 function say(text) { document.getElementById('message').textContent = text; }
 
-function ask(method, args, then) {
+function ask(method, args, then, fn) {
   google.script.run.withSuccessHandler(function (r) {
     if (r && r.ok) then(r.value); else say((r && r.error && r.error.message) || 'Something went wrong. Close this window and try again.');
-  }).withFailureHandler(function () { say('The add-on could not reach Google. Close this window and try again.'); }).pmuCall(method, args);
+  }).withFailureHandler(function () { say('The add-on could not reach Google. Close this window and try again.'); })[fn || 'pmuCall'](method, args);
 }
 
 function onPickerScript() { gapi.load('picker', function () { pickerLoaded = true; begin(); }); }
@@ -29,13 +29,15 @@ google.script.run.withSuccessHandler(function (s) { settings = s; begin(); }).wi
 
 function begin() {
   if (!settings || !pickerLoaded || !mode) return;
-  if (mode === 'this-file') pickThisFile(); else pickFolder();
+  if (mode === 'this-file') pickThisFile();
+  else if (mode === 'sheet' || mode === 'doc') pickFile();
+  else pickFolder();
 }
 
 function show(view, title, picked) {
   var builder = new google.picker.PickerBuilder().addView(view).setTitle(title).setOAuthToken(settings.token).setAppId(settings.appId)
     .setOrigin(google.script.host.origin).setSize(880, 560).setCallback(function (data) {
-      if (data.action === google.picker.Action.PICKED) picked(data.docs[0].id);
+      if (data.action === google.picker.Action.PICKED) picked(data.docs[0].id, data.docs[0].name);
       if (data.action === google.picker.Action.CANCEL) google.script.host.close();
     });
   if (settings.apiKey) builder.setDeveloperKey(settings.apiKey);
@@ -47,6 +49,15 @@ function pickThisFile() {
   say('Choose the file you have open. It is the only one listed.');
   show(new google.picker.DocsView().setFileIds(settings.fileId), 'Choose the file you have open', function (fileId) {
     say(fileId === settings.fileId ? 'Done. Close this window, then choose "Continue" in the panel.' : 'That is a different file. Close this window and try again.');
+  });
+}
+
+function pickFile() {
+  say(mode === 'doc' ? 'Choose a document.' : 'Choose a spreadsheet.');
+  var view = new google.picker.DocsView(mode === 'doc' ? google.picker.ViewId.DOCUMENTS : google.picker.ViewId.SPREADSHEETS);
+  show(view, mode === 'doc' ? 'Choose a document' : 'Choose a spreadsheet', function (fileId, name) {
+    say('Saving your choice...');
+    ask('saveChosenFile', { what: mode, fileId: fileId, name: name }, function () { say('Done. Close this window, then choose "Continue" in the panel.'); }, 'pmuHost');
   });
 }
 
