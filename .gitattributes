@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# The original browser app is kept byte for byte.
+original-app/** -text
+addon/core/dist/** text eol=lf
