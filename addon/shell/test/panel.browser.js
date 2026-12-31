@@ -23,7 +23,7 @@ const { build } = require('../build.js');
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   // Web Crypto needs a secure address, as Google's panel has.
-  await page.route('https://panel.test/**', (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(out, 'sheets', 'Panel.html'), 'utf8').replace('</body>', '<script>PmuShell.start(' + JSON.stringify(new URL(r.request().url()).pathname.slice(1)) + ')</script></body>') }));
+  await page.route('https://panel.test/**', (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(out, 'sheets', 'Panel.html'), 'utf8').replace(/<\/body>\s*<\/html>\s*$/, () => '<script>PmuShell.start(' + JSON.stringify(new URL(r.request().url()).pathname.slice(1)) + ')</script></body>') }));
   await page.exposeFunction('server', (fn, method, args) => { sent.push(JSON.stringify(args)); return JSON.parse(JSON.stringify(ctx[fn](method, args))); });
   await page.addInitScript(() => {
     const runner = (ok, bad) => new Proxy({}, { get: (t, k) => (k === 'withSuccessHandler' ? (f) => runner(f, bad) : k === 'withFailureHandler' ? (f) => runner(ok, f) : (m, a) => { window.server(k, m, a).then(ok, bad); }) });

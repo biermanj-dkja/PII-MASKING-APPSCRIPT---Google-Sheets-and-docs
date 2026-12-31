@@ -4,3 +4,4 @@
 # The original browser app is kept byte for byte.
 original-app/** -text
 addon/core/dist/** text eol=lf
+addon/shell/sheets/panel/vendor/** -text
