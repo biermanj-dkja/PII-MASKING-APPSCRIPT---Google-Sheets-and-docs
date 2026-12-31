@@ -35,10 +35,10 @@ Each can be changed.
 7. **Project label.** It is readable without the passphrase and appears in file names, so any finding replaces it with "masked-" and the date.
 8. **Matching code.** The core makes one but doesn't store it in the key. The storage library keeps one per project.
 9. **Typed list for documents.** Adds `Name:`, `ID:` and `Email:` to the browser app's `First:`, `Last:` and `Other:`.
+10. **Nine-digit numbers without dashes are only a warning**, as in the browser app, because other school IDs also have nine digits. Josh confirmed this on 2026-12-31.
 
 ## Open points
 
-1. **Nine-digit Social Security numbers without dashes are only a warning**, as in the browser app, because other school IDs also have nine digits. The project instructions say to keep existing rules, so this did not change. Making them blockers is a small change.
-2. **Someone who knows the passphrase can build a false key.** The project ID and version show that a file was not altered, not who made it.
-3. **An older key can stand in for the latest** unless the panel passes `expected` from the project head. The storage and panel code must always do that.
-4. **The core can't see what it isn't given.** Notes, links, chips, images, dropdowns, charts and suggested edits must be reported by the Sheets and Docs workflows.
+1. **Someone who knows the passphrase can build a false key.** The project ID and version show that a file was not altered, not who made it.
+2. **An older key can stand in for the latest** unless the panel passes `expected` from the project head. The storage and panel code must always do that.
+3. **The core can't see what it isn't given.** Notes, links, chips, images, dropdowns, charts and suggested edits must be reported by the Sheets and Docs workflows.
