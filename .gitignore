@@ -1,0 +1,26 @@
+# Never commit real school data, keys, or credentials.
+*.pmkey.json
+*_MASKED.*
+*_RESTORED.*
+*.xlsx
+*.xls
+*.csv
+*.docx
+
+# Google and clasp credentials and local project links
+.clasprc.json
+.clasp.json
+.clasp-*.json
+client_secret*.json
+credentials*.json
+token*.json
+service-account*.json
+.env
+.env.*
+!.env.example
+
+node_modules/
+*.log
+.DS_Store
+.vscode/
+.idea/
