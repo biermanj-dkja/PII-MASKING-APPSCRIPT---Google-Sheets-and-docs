@@ -72,6 +72,8 @@ Measured in Node on a server, not a Chromebook: 500,000 cells took about 1.5 sec
 4. A column with people chips is first suggested as "Full name". The user still confirms it.
 5. Restored tab names are real names again where a label stood in them. A neutral "Tab 3" stays.
 
+6. The original is read three times: for the review, just before saving, and after the masked copy is written. A change at any point stops the run. This makes large files slower.
+
 ## Tests
 
 ```

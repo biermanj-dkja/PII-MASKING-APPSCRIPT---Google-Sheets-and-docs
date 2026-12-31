@@ -100,6 +100,10 @@ const PASS = 'made-up words for tests', ANN = 'ann@school.example';
   await click('Create a new masked copy'); await again(/Fall.roster/);
   s.hook = (x) => (x.what === 'batchUpdate' && x.body.requests[0].updateCells ? 400 : null);
   await click('Create masked copy'); await page.getByText('The masked copy is not finished').waitFor(); await shot('12-stopped');
+  // The second try fails too, because the original changes while the copy is being written
+  await click('See what can be done'); await heading('Unfinished masked copy'); await click('Finish it'); await again(/Fall.roster/);
+  s.hook = (x) => { if (x.what === 'batchUpdate' && x.body.requests[0].updateCells) book.tabs[0].set(3, 3, { v: 89 }); };
+  await click('Create masked copy'); await page.getByText('The original changed while the masked copy was being written').waitFor();
   s.hook = null;
   await click('See what can be done'); await heading('Unfinished masked copy'); await click('Finish it');
   await again(/Fall.roster/); await click('Create masked copy'); await heading('Masked copy finished');

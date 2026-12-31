@@ -191,6 +191,17 @@ var PmuSheets = (function () {
     return before.filter(function (b, i) { return b.print !== after[i].print; }).map(function (b) { return '"' + b.name + '"'; });
   }
 
+  /** Reads the open original again. Returns what changed since `prints` were taken, or an empty list. */
+  async function changedSince(core, host, prints, onProgress) {
+    return changedTabs(prints, await fingerprint(core, await readFile(host, await host('inspectSpreadsheet', {}), onProgress)));
+  }
+
+  /** The last check before the key record is added: writing a large file can take minutes. */
+  async function requireUnchanged(core, host, prints, onProgress) {
+    var changed = await changedSince(core, host, prints, onProgress);
+    if (changed.length) throw problem('changed', 'The original changed while the masked copy was being written (' + changed.join(', ') + '), so the copy was not finished. Review the original again.');
+  }
+
   // ---------- Writing ----------
 
   /**
@@ -340,7 +351,7 @@ var PmuSheets = (function () {
 
   return {
     blocksOf: blocksOf, readFile: readFile, readOutput: readOutput, trimTab: trimTab, suggestChoices: suggestChoices, buildSource: buildSource, hiddenValues: hiddenValues,
-    leftOut: leftOut, fingerprint: fingerprint, changedTabs: changedTabs, planMasked: planMasked, planRestored: planRestored,
+    leftOut: leftOut, fingerprint: fingerprint, changedTabs: changedTabs, changedSince: changedSince, requireUnchanged: requireUnchanged, planMasked: planMasked, planRestored: planRestored,
     writeFile: writeFile, verifyMasked: verifyMasked, verifyRestored: verifyRestored, recheck: recheck, maskedName: maskedName
   };
 })();

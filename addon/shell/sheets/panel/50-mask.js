@@ -277,8 +277,7 @@
     var gate = PiiCore.downloadGate(result.leak, 'create', { warningsReviewed: st.warningsReviewed, unappliedChanges: st.unapplied });
     if (!gate.allowed) throw PmuFlow.PmuError('review', gate.reasons.join(' '));
 
-    var now = await PmuSheets.readFile(ctx.host, await ctx.host('inspectSpreadsheet', {}), ui.setBusy);
-    var changed = PmuSheets.changedTabs(st.prints, await PmuSheets.fingerprint(PiiCore, now));
+    var changed = await PmuSheets.changedSince(PiiCore, ctx.host, st.prints, ui.setBusy);
     if (changed.length) {
       ctx.screen('The original changed', [
         ctx.note('error', ['Nothing was saved. Since you started the review, this changed: ' + changed.join(', ') + '.']),
@@ -297,7 +296,11 @@
     var output = {
       built: built,
       write: async function (file) { written = await PmuSheets.writeFile(ctx.host, file.fileId, PmuSheets.planMasked(PiiCore, st.file, result), ui.setBusy); },
-      verify: async function (file) { await PmuSheets.verifyMasked(PiiCore, ctx.host, file.fileId, result, written, ui.setBusy); },
+      verify: async function (file) {
+        await PmuSheets.verifyMasked(PiiCore, ctx.host, file.fileId, result, written, ui.setBusy);
+        ui.setBusy('Checking the original once more...');
+        await PmuSheets.requireUnchanged(PiiCore, ctx.host, st.prints);
+      },
       onStep: function (step) { reached = step; steps.appendChild(ctx.p('Done: ' + STEP_TEXT[step])); }
     };
     ctx.screen('Creating the masked copy', [ctx.p('Keep this panel open.'), steps]);
