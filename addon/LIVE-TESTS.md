@@ -6,7 +6,7 @@ You need about an hour, a computer with [Node.js](https://nodejs.org), and permi
 
 ## Set up
 
-1. **Cloud project.** At [console.cloud.google.com](https://console.cloud.google.com), create a project named `PII masking test`. Under *APIs & Services > Library*, turn on **Google Drive API** and **Google Picker API**. Set up the consent screen with audience **Internal**. Note the project **number** (not the ID).
+1. **Cloud project.** At [console.cloud.google.com](https://console.cloud.google.com), create a project named `PII masking test`. Under *APIs & Services > Library*, turn on **Google Drive API**, **Google Picker API**, **Google Sheets API** and **Google Docs API**. Set up the consent screen with audience **Internal**. Note the project **number** (not the ID).
 2. **Apps Script access.** At [script.google.com/home/usersettings](https://script.google.com/home/usersettings), turn on the Apps Script API.
 3. **Three script projects.** At [script.google.com](https://script.google.com), make three new projects: `PMU library TEST`, `PMU Sheets TEST` and `PMU Docs TEST`. In each one, open *Project Settings*, copy the **Script ID**, and under *Google Cloud Platform project* enter the project number from step 1.
 4. **Settings file.** Copy `addon/shell/config/example.json` to `addon/shell/config/test.local.json`. Paste in the three script IDs and the project number. Leave `libraryVersion` as `"1"`. This file is not committed.
