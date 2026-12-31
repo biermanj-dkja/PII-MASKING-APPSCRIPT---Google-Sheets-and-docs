@@ -1,0 +1,14 @@
+{
+  "name": "pii-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared masking and key logic for the PII masking add-ons",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node build.js --check",
+    "test": "node build.js --check && node --test test/*.test.js"
+  },
+  "engines": { "node": ">=22.22.2" },
+  "devDependencies": { "jsdom": "31.3.0" }
+}
