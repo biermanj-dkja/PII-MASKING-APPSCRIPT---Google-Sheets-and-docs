@@ -38,7 +38,7 @@ PmuShell.registerWorkflow('restore', { async start(ctx) {} });
 |---|---|
 | `call(method, args)`, `host(method, args)` | storage library; open file. Both refuse to send a passphrase or unlocked key. |
 | `chooseProject(next)` | project picker and passphrase screens, then `next()` |
-| `project()` | the open project: `key`, `passphrase`, `keyText`, `keyDigest`, `canExtend`, `isNew`, `label`. Check `canExtend` before masking. |
+| `project()` | the open project: `key`, `passphrase`, `keyText`, `keyDigest`, `canExtend`, `isNew`, `label`, `importKey`. Check `canExtend` before masking. A new project can start from a browser-app key: then `key` and `importKey` are set while `isNew` is true. Reuse `key.entries`, and pass `importKey: project.importKey` to `buildNextKey` for the first key. |
 | `keyRecord()` | the open file's key record, or `null` |
 | `saveOutput({ built, write, verify, onStep })` | the whole save. `built` is from `PiiCore.buildNextKey`, or `null` if no label is new. `write(file)` fills the empty file. `verify(file)` must read it back and throw unless it is right. |
 | `showDone(run)` | final screen, or the workflow's own `done` |

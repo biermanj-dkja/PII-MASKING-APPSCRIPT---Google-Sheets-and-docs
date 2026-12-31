@@ -56,6 +56,38 @@ const { build } = require('../build.js');
   await page.locator('#pass').fill('wrong passphrase!'); await click('Unlock'); await page.getByText("couldn't be unlocked").waitFor(); await shot('6-wrong');
   await page.locator('#pass').fill('practice passphrase only'); await click('Unlock'); await page.getByText('It holds 2 labels').waitFor(); await shot('7-project');
 
+  // A deleted key file is saved again from the project record.
+  await page.getByText('More details').click(); await click('Check the saved key file'); await page.getByText('is in place').waitFor();
+  const project = sent.map((x) => JSON.parse(x)).filter((x) => x.projectId).pop().projectId;
+  g.byType('key-version').filter((f) => f.properties.pmuProject === project).forEach((f) => g.files.delete(f.id));
+  await click('Check the saved key file'); await page.getByText('saved again in the key folder').waitFor(); await shot('8-resaved');
+
+  // The file's project can no longer be opened.
+  const active = ctx.pmuHost('readKeyRecord', {}).value.record.projects.find((x) => x.active);
+  const folder = g.byType('project-folder').find((f) => f.properties.pmuProject === active.projectId);
+  folder.trashed = true;
+  await go('projects'); await page.getByText('you cannot open that project').waitFor(); await shot('9-missing');
+
+  // A key from the browser app starts a new project; the key itself stays in the browser.
+  const now = new Date().toISOString();
+  const oldKey = (extra) => ({ name: 'old.pmkey.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(Object.assign({ format: 'pii-mask-unmask-key', version: 1, protection: 'none', projectLabel: 'Old', created: now, updated: now,
+    entries: [{ type: 'first', label: 'First-7', original: 'Oldname', variants: ['Oldname'] }] }, extra))) });
+  await page.evaluate(() => PmuShell.registerWorkflow('mask', {
+    start: (c) => c.chooseProject(async () => {
+      const x = c.project();
+      const built = await PiiCore.buildNextKey({ projectId: x.projectId, projectLabel: x.label, entries: x.key.entries, importKey: x.importKey, passphrase: x.passphrase });
+      const done = await c.saveOutput({ built, write: async () => {}, verify: async () => {} });
+      c.screen('Imported ' + done.step + ' ' + built.entryCount, []);
+    })
+  }));
+  await page.evaluate(() => PmuShell.start('mask'));
+  await click('Start a new project');
+  await page.getByLabel('Project name').fill('Spring'); await page.locator('#pass').fill('another made-up phrase'); await page.locator('#pass2').fill('another made-up phrase');
+  await page.getByText('Keep labels from the older browser app').click();
+  await page.locator('#oldkey').setInputFiles(oldKey({ version: 9 })); await click('Continue'); await page.locator('#error').waitFor(); await shot('10-old-key');
+  await page.locator('#oldkey').setInputFiles(oldKey()); await click('Continue'); await heading('Imported complete 1');
+  assert.ok(!sent.join().includes('Oldname') && !sent.join().includes('another made-up'));
+
   assert.ok(!sent.join().includes('practice passphrase only') && !sent.join().includes('made-up words') && !sent.join().includes('PracticeAda'));
   assert.deepEqual(problems, []);
   await browser.close();
