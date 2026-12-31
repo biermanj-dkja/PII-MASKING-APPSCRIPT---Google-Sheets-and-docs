@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_blank">
+<meta charset="utf-8">
+<style>/*{{panel.css}}*/</style>
+</head>
+<body>
+<!-- A separate window, because Google's file picker is the one script this add-on does not contain itself.
+     It is loaded from Google. This window never holds a passphrase, a key or file contents. -->
+<div id="message" role="status" aria-live="polite">Loading Google's file picker...</div>
+<script>
+'use strict';
+var settings = null, pickerLoaded = false, mode = null;
+
+/** The add-on's server code adds a call to this at the end of the page. */
+function startPicker(which) { mode = which; begin(); }
+
+function say(text) { document.getElementById('message').textContent = text; }
+
+function ask(method, args, then, fn) {
+  google.script.run.withSuccessHandler(function (r) {
+    if (r && r.ok) then(r.value); else say((r && r.error && r.error.message) || 'Something went wrong. Close this window and try again.');
+  }).withFailureHandler(function () { say('The add-on could not reach Google. Close this window and try again.'); })[fn || 'pmuCall'](method, args);
+}
+
+function onPickerScript() { gapi.load('picker', function () { pickerLoaded = true; begin(); }); }
+google.script.run.withSuccessHandler(function (s) { settings = s; begin(); }).withFailureHandler(function () { say('The add-on could not open the file picker.'); }).pmuPickerSettings();
+
+function begin() {
+  if (!settings || !pickerLoaded || !mode) return;
+  if (mode === 'this-file') pickThisFile();
+  else if (mode === 'sheet' || mode === 'doc') pickFile();
+  else pickFolder();
+}
+
+function show(view, title, picked) {
+  var builder = new google.picker.PickerBuilder().addView(view).setTitle(title).setOAuthToken(settings.token).setAppId(settings.appId)
+    .setOrigin(google.script.host.origin).setSize(880, 560).setCallback(function (data) {
+      if (data.action === google.picker.Action.PICKED) picked(data.docs[0].id, data.docs[0].name);
+      if (data.action === google.picker.Action.CANCEL) google.script.host.close();
+    });
+  if (settings.apiKey) builder.setDeveloperKey(settings.apiKey);
+  builder.build().setVisible(true);
+}
+
+/** Picking the open file lets the add-on read it through Google's Sheets or Docs service, with no wider permission. */
+function pickThisFile() {
+  say('Choose the file you have open. It is the only one listed.');
+  show(new google.picker.DocsView().setFileIds(settings.fileId), 'Choose the file you have open', function (fileId) {
+    say(fileId === settings.fileId ? 'Done. Close this window, then choose "Continue" in the panel.' : 'That is a different file. Close this window and try again.');
+  });
+}
+
+function pickFile() {
+  say(mode === 'doc' ? 'Choose a document.' : 'Choose a spreadsheet.');
+  var view = new google.picker.DocsView(mode === 'doc' ? google.picker.ViewId.DOCUMENTS : google.picker.ViewId.SPREADSHEETS);
+  show(view, mode === 'doc' ? 'Choose a document' : 'Choose a spreadsheet', function (fileId, name) {
+    say('Saving your choice...');
+    ask('saveChosenFile', { what: mode, fileId: fileId, name: name }, function () { say('Done. Close this window, then choose "Continue" in the panel.'); }, 'pmuHost');
+  });
+}
+
+function pickFolder() {
+  say('Step 1 of 2: choose the project key folder your colleague shared.');
+  var view = new google.picker.DocsView(google.picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setOwnedByMe(false);
+  show(view, 'Choose the shared project key folder', function (folderId) {
+    say('Checking the folder...');
+    ask('checkPickedFolder', { folderId: folderId }, function (found) {
+      if (found.needsRecordPick) pickRecord(found); else confirmRecord(found.projectId, found.headFileId);
+    });
+  });
+}
+
+/** Google gives access to a picked folder but not to the files in it, so the record file is picked too. */
+function pickRecord(found) {
+  say('Step 2 of 2: choose the project record file.');
+  var view = new google.picker.DocsView().setFileIds(found.headFileId);
+  show(view, 'Choose the project record for "' + found.label + '"', function (fileId) { confirmRecord(found.projectId, fileId); });
+}
+
+function confirmRecord(projectId, headFileId) {
+  say('Checking the project...');
+  ask('confirmPickedRecord', { projectId: projectId, headFileId: headFileId }, function (r) {
+    say('"' + r.label + '" is ready. Close this window, then choose "Refresh this list" in the panel.');
+  });
+}
+</script>
+<script async defer src="https://apis.google.com/js/api.js" onload="onPickerScript()"></script>
+</body>
+</html>
