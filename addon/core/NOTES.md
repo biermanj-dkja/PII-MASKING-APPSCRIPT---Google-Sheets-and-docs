@@ -30,7 +30,7 @@ Each can be changed.
 2. **Restoring neutral names.** "Tab 3" stays "Tab 3" in the restored file. The original name is not stored anywhere.
 3. **Hidden values.** A kept cell whose format shows nothing, or shows a known ID differently (48,213 for 48213), is a blocker. The user can write that column as displayed text.
 4. **Number formats are not masked.** If one holds a name, the user writes the column as text, masks it, or removes it.
-5. **Roster for a document.** Every roster value goes into the key, not only those found in the document. This keeps labels steady, but a key made from a whole-school roster can reveal the whole school.
+5. **Roster for a document.** Every roster value goes into the key, not only those found in the document. This keeps labels steady, but a key made from a whole-school roster can reveal the whole school. The Docs add-on therefore blanks out roster people who are not in the document before it calls the core.
 6. **Existing label-like text stops the run**, including in a tab that is already masked. A tab *name* like "First-1" only becomes neutral.
 7. **Project label.** It is readable without the passphrase and appears in file names, so any finding replaces it with "masked-" and the date.
 8. **Matching code.** The core makes one but doesn't store it in the key. The storage library keeps one per project.

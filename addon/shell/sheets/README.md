@@ -1,6 +1,6 @@
 # Sheets add-on: masking, download and restoring
 
-**Status:** tested only with stand-ins for Google's services, and in Chrome over the same stand-ins. **Nothing here has run inside Google.** [LIVE-TESTS-SHEETS.md](../../LIVE-TESTS-SHEETS.md) lists what must be tried there.
+**Status:** tested only with stand-ins for Google's services, and in Chrome over the same stand-ins. **Nothing here has run inside Google.** [LIVE-TESTS.md](../../LIVE-TESTS.md) lists what must be tried there.
 
 | File | Content |
 |---|---|

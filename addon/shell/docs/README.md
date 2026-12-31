@@ -2,7 +2,7 @@
 
 Create masked copy, Download DOCX and Restore edited copy, for Google Docs.
 
-**Status:** tested only with stand-ins for Google's services, in Node and in Chrome. **Nothing here has run inside Google.** See [LIVE-TESTS-DOCS.md](../../LIVE-TESTS-DOCS.md).
+**Status:** tested only with stand-ins for Google's services, in Node and in Chrome. **Nothing here has run inside Google.** See [LIVE-TESTS.md](../../LIVE-TESTS.md).
 
 ## How a document is read
 
