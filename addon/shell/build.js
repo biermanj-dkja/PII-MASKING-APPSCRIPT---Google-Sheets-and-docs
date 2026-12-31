@@ -34,6 +34,7 @@ function build(env, options) {
   }
   if (!isTest && !/^[1-9]\d*$/.test(String(config.libraryVersion))) throw new Error('Production must use a numbered library version, not ' + config.libraryVersion + '.');
 
+  const source = o.source || here;   // tests point this at a folder with sample workflow files
   const out = o.out || path.join(here, 'dist', env);
   fs.rmSync(out, { recursive: true, force: true });
   const write = (dir, name, text) => {
@@ -53,9 +54,10 @@ function build(env, options) {
   const page = (name) => read(here, 'shared', 'panel', name).replace('/*{{panel.css}}*/', () => css);
   const scripts = (kind) => {
     const list = [core, read(here, 'shared', 'panel', 'flow.js'), read(here, 'shared', 'panel', 'shell.js')];
-    // Later threads add sheets/panel/*.js and docs/panel/*.js for the masking and restoring screens.
-    const own = path.join(here, kind, 'panel');
-    if (fs.existsSync(own)) for (const f of fs.readdirSync(own).sort()) if (f.endsWith('.js')) list.push(read(own, f));
+    // The masking and restoring screens of one add-on, after any outside library they need.
+    for (const own of [path.join(source, kind, 'panel', 'vendor'), path.join(source, kind, 'panel')]) {
+      if (fs.existsSync(own)) for (const f of fs.readdirSync(own).sort()) if (f.endsWith('.js')) list.push(read(own, f));
+    }
     if (isTest) list.push(read(here, 'shared', 'panel', 'test-tools.js'));
     return list.map((s) => '<script>\n' + inline(s) + '\n</script>').join('\n');
   };
