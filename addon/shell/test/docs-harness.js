@@ -45,7 +45,7 @@ const ROSTER = { 'Class list': [['First', 'Last', 'Student ID'], ['Ada', 'Lovela
 
 /** The add-on open in one document, with the real server code and library over stand-ins. */
 function open(source, options) {
-  const google = new FakeGoogle(), editor = fakeDocument(ORIGINAL);
+  const google = (options && options.google) || new FakeGoogle(), editor = fakeDocument(ORIGINAL);
   const world = Object.assign({ google, docs: new Map(), comments: new Map(), sheets: new Map([['roster_sheet_1', ROSTER]]), picked: new Set([ORIGINAL, 'roster_sheet_1']) }, options);
   world.source = source || rich();
   // The open document as the Docs service would show it, with the key page DocumentApp added.
