@@ -19,14 +19,15 @@ The menu, panel, project picker, passphrase screens, folders and unfinished-run 
 | `sheets/panel/vendor/*.js`, `docs/panel/vendor/*.js` | outside libraries kept in the repository; loaded before the screens |
 | `build.js`, `config/` | builds `dist/test` and `dist/production`, each with `library`, `sheets` and `docs` ready for clasp |
 
-Any `.js` file placed in `sheets/` or `docs/` becomes server code of that add-on.
+Any `.js` file placed in `sheets/` or `docs/` becomes server code of that add-on. Any `.html` file there becomes an extra window; `/*{{panel.css}}*/` in it is replaced with the panel's styles.
 
 ## Adding a workflow
 
 ```js
 PmuShell.registerWorkflow('mask', {
   async start(ctx) { /* first screen */ },
-  async resume(run, ctx) { /* review again, then PmuFlow.continueRun with write and verify */ }
+  async resume(run, ctx) { /* review again, then PmuFlow.continueRun with write and verify */ },
+  async done(run, ctx) { /* optional: last screen, for example with the download */ }
 });
 PmuShell.registerWorkflow('restore', { async start(ctx) {} });
 ```
@@ -40,7 +41,7 @@ PmuShell.registerWorkflow('restore', { async start(ctx) {} });
 | `project()` | the open project: `key`, `passphrase`, `keyText`, `keyDigest`, `canExtend`, `isNew`, `label`. Check `canExtend` before masking. |
 | `keyRecord()` | the open file's key record, or `null` |
 | `saveOutput({ built, write, verify, onStep })` | the whole save. `built` is from `PiiCore.buildNextKey`, or `null` if no label is new. `write(file)` fills the empty file. `verify(file)` must read it back and throw unless it is right. |
-| `showDone(run)` | final screen |
+| `showDone(run)` | final screen, or the workflow's own `done` |
 | `run(message, work)`, `screen`, `el`, `p`, `note`, `button`, `link` | page helpers. They never use HTML from data. |
 
 `host` methods: `info`, `readKeyRecord` (`{ record, place, problems }`), `addToKeyRecord`, `removeFromKeyRecord`, `showSharedProjectPicker`, `showThisFilePicker`.

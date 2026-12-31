@@ -200,11 +200,16 @@ test('workflow files are built in, with outside libraries first, for their own a
   fs.mkdirSync(path.join(dir, 'src/sheets/panel/vendor'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'src/sheets/panel/vendor/z.js'), 'var VENDOR_MARK = "</script>";');
   fs.writeFileSync(path.join(dir, 'src/sheets/panel/a.js'), 'var SCREEN_MARK = 1;');
+  fs.writeFileSync(path.join(dir, 'src/sheets/Roster.html'), '<style>/*{{panel.css}}*/</style>');
   const out = build('production', { config: CONFIG, source: path.join(dir, 'src'), out: path.join(dir, 'out') });
   const sheets = fs.readFileSync(path.join(out, 'sheets/Panel.html'), 'utf8'), docs = fs.readFileSync(path.join(out, 'docs/Panel.html'), 'utf8');
   const at = ['var PmuShell', 'VENDOR_MARK = "<\\/script>"', 'SCREEN_MARK'].map((x) => sheets.indexOf(x));
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], String(at));
   assert.ok(!/VENDOR_MARK|SCREEN_MARK/.test(docs));
+  assert.match(fs.readFileSync(path.join(out, 'sheets/Roster.html'), 'utf8'), /--primary/);
+  assert.ok(!fs.existsSync(path.join(out, 'docs/Roster.html')));
+  fs.writeFileSync(path.join(dir, 'src/sheets/picker.html'), '');
+  assert.throws(() => build('test', { config: CONFIG, source: path.join(dir, 'src'), out: path.join(dir, 'out') }), /Rename it/);
   fs.rmSync(dir, { recursive: true });
 });
 

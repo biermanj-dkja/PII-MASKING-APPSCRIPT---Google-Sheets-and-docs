@@ -51,7 +51,8 @@ function build(env, options) {
   // Panel, with every script inside it
   const core = read(addon, 'core', 'dist', 'pii-core.js');
   const css = inline(read(here, 'shared', 'panel', 'panel.css'));
-  const page = (name) => read(here, 'shared', 'panel', name).replace('/*{{panel.css}}*/', () => css);
+  const styled = (html) => html.replace('/*{{panel.css}}*/', () => css);
+  const page = (name) => styled(read(here, 'shared', 'panel', name));
   const scripts = (kind) => {
     const list = [core, read(here, 'shared', 'panel', 'flow.js'), read(here, 'shared', 'panel', 'shell.js')];
     // The masking and restoring screens of one add-on, after any outside library they need.
@@ -70,6 +71,11 @@ function build(env, options) {
     }, null, 2) + ';\n');
     write(kind, 'Panel.html', page('panel.html').replace('<!--{{scripts}}-->', () => scripts(kind)));
     write(kind, 'Picker.html', page('picker.html'));
+    // An add-on's own extra windows, styled like the panel.
+    if (fs.existsSync(path.join(source, kind))) for (const f of fs.readdirSync(path.join(source, kind))) if (f.endsWith('.html')) {
+      if (/^(panel|picker)\.html$/i.test(f)) throw new Error(kind + '/' + f + ' has the name of a shared window. Rename it.');
+      write(kind, f, styled(read(source, kind, f)));
+    }
     const manifest = JSON.parse(read(here, kind, 'appsscript.json'));
     manifest.dependencies = { libraries: [{ userSymbol: 'PmuLibrary', libraryId: config.libraryScriptId, version: String(config.libraryVersion), developmentMode: false }] };
     write(kind, 'appsscript.json', JSON.stringify(manifest, null, 2) + '\n');

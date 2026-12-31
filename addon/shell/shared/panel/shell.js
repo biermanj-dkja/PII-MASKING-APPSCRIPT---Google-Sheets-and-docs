@@ -233,7 +233,7 @@ var PmuShell = (function () {
       !needsReview || resumeWorkflow ? button('Finish it', function () {
         run('Finishing...', async function () {
           if (needsReview) await workflows.mask.resume(unfinished, context());
-          else showDone(await PmuFlow.continueRun(tools, unfinished));
+          else await showDone(await PmuFlow.continueRun(tools, unfinished));
         });
       }, true) : null,
       button('Clean up', function () {
@@ -246,6 +246,7 @@ var PmuShell = (function () {
   }
 
   function showDone(done) {
+    if (workflows.mask && workflows.mask.done) return workflows.mask.done(done, context());
     screen('Masked copy finished', [
       note('ok', ['The key was saved first, and the masked copy passed its checks.']),
       p('The names are pseudonymized, not removed for good. Read through the masked copy before you give it to an AI tool.'),
