@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const { FakeGoogle, FakeSheets, serverContext } = require('./sheets-world');
 const { shown } = require('./fake-sheets');
+const { loadOriginal } = require('../../core/test/helpers');
 const flow = require('../shared/panel/flow.js');
 const core = require('../../core/dist/pii-core.js');
 
@@ -86,7 +87,7 @@ async function reviewDoc(a, project, names) {
   assert.deepEqual(work.result.leak.blockers, []);
   return async () => {
     const built = await D.nextKey(project, work.result.entries), out = D.output(a.host, work, work.result, work.before);
-    return flow.saveOutput({ call: a.call, host: a.host, core, passphrase: PASS, project, built, write: out.write, verify: out.verify });
+    return flow.saveOutput({ call: a.call, host: a.host, core, passphrase: PASS, project: project.isNew ? null : project, built, write: out.write, verify: out.verify });
   };
 }
 
@@ -147,4 +148,19 @@ test('several Sheets and Docs share one project, rival saves cannot reuse a labe
     assert.ok(urls.some((u) => u.includes('/upload/drive/v3/files')) && urls.some((u) => /\/drive\/v3\/files$/.test(u)), kind + ' used the library');
     assert.deepEqual(urls.filter((u) => !list.some((p) => allowed(u, p))), [], kind + ' asked for an address that is not in its manifest');
   }
+});
+
+test('a protected key from the browser app starts a Docs project and keeps its labels', async () => {
+  const w = world(), a = w.doc('Ada met Alan'), oldPass = 'the older made-up phrase';
+  const text = await loadOriginal(['buildKeyFileText']).buildKeyFileText({
+    projectLabel: 'old_code-K7QF', protection: 'passphrase', passphrase: oldPass, entries: [{ type: 'first', label: 'First-7', original: 'Ada', variants: ['Ada'] }]
+  });
+  const old = await core.loadKey(text, oldPass);
+  const project = { isNew: true, projectId: core.makeProjectId(), label: 'moved-work', passphrase: PASS, key: old, importKey: old, canExtend: true };
+  const run = await (await reviewDoc(a, project, ['Alan']))();
+  assert.equal(run.step, 'complete');
+  const opened = await unlock(a, run.projectId, run.headFileId), alan = opened.key.entries.find((e) => e.original === 'Alan').label;
+  assert.deepEqual(await docText(a, run.maskedFileId), ['First-7 met ' + alan]);
+  assert.notEqual(alan, 'First-7');
+  await assert.rejects(D.nextKey(project, opened.key.entries.filter((e) => e.label !== 'First-7')), /First-7 would be missing/);
 });

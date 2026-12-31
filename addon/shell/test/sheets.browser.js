@@ -9,8 +9,9 @@ const { chromium } = require('playwright');
 const { FakeGoogle, FakeSheets, serverContext } = require('./sheets-world');
 const core = require('../../core/dist/pii-core.js');
 const { build } = require('../build.js');
+const { loadOriginal } = require('../../core/test/helpers');
 let current = null;
-const PASS = 'made-up words for tests', ANN = 'ann@school.example';
+const PASS = 'made-up words for tests', OLD_PASS = 'the older made-up phrase', ANN = 'ann@school.example';
 
 (async () => {
   const shots = process.argv[2], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pmu-'));
@@ -47,7 +48,13 @@ const PASS = 'made-up words for tests', ANN = 'ann@school.example';
   await heading('Tabs in this file'); await page.getByText('Zelda notes (hidden)').waitFor(); await shot('2-tabs');
   await click('Continue'); await heading('Choose a project'); await click('Start a new project');
   await page.getByLabel('Project name').fill('Fall roster');
-  await page.locator('#pass').fill(PASS); await page.locator('#pass2').fill(PASS); await click('Continue');
+  await page.locator('#pass').fill(PASS); await page.locator('#pass2').fill(PASS);
+  // The project starts from a protected key of the browser app, so Zelda keeps her old label.
+  const oldKey = await loadOriginal(['buildKeyFileText']).buildKeyFileText({ projectLabel: 'old_code-K7QF', protection: 'passphrase', passphrase: OLD_PASS, entries: [{ type: 'first', label: 'First-7', original: 'Zelda', variants: ['Zelda'] }] });
+  await page.getByText('Keep labels from the older browser app').click();
+  await page.locator('#oldkey').setInputFiles({ name: 'old.pmkey.json', mimeType: 'application/json', buffer: Buffer.from(oldKey) });
+  await click('Continue'); await page.getByText('Type its old passphrase').waitFor();
+  await page.locator('#oldpass').fill(OLD_PASS); await click('Continue');
   await heading('What is in each column?'); await page.getByText('Row 1 is above the header').waitFor(); await shot('3-columns');
   await click('Review possible leaks'); await page.getByText('Check and confirm every tab first').waitFor();
   await page.getByLabel('Type of column F: Counselor').selectOption('free');
@@ -57,6 +64,7 @@ const PASS = 'made-up words for tests', ANN = 'ann@school.example';
   await click('Create masked copy'); await page.getByText('I have reviewed the warnings above" first').waitFor();
   await page.getByLabel('I have reviewed the warnings above').check();
   await click('Create masked copy'); await heading('Masked copy finished'); await shot('5-done');
+  assert.equal(s.book([...g.files.values()].find((f) => /_MASKED$/.test(f.name)).id).tabs[0].cell(1, 1).v, 'First-7');
 
   // Download
   await click('Download XLSX'); await heading('Review possible leaks'); await shot('6-recheck');
@@ -123,7 +131,7 @@ const PASS = 'made-up words for tests', ANN = 'ann@school.example';
   assert.equal(new Set(all.map((e) => e.label)).size, all.length);
   assert.ok(all.some((e) => e.original === 'Barnaby' && e.label !== 'First-' + n));
 
-  assert.ok(!sent.join().includes(PASS), 'no passphrase was sent');
+  assert.ok(!sent.join().includes(PASS) && !sent.join().includes(OLD_PASS), 'no passphrase was sent');
   // Real values leave the panel only to fill the restored file the user asked for.
   assert.ok(!sent.filter((x) => !x.includes(restored.id)).join().includes('Zelda'), 'no name was sent');
   assert.deepEqual(problems, []);

@@ -83,7 +83,7 @@ var PmuDocSteps = (function () {
 
   /** The next key version to save, or null when the project's key already holds every label. */
   function nextKey(project, entries) {
-    if (project.isNew) return PiiCore.buildNextKey({ projectId: project.projectId, projectLabel: project.label, entries: entries, passphrase: project.passphrase });
+    if (project.isNew) return PiiCore.buildNextKey({ projectId: project.projectId, projectLabel: project.label, entries: entries, importKey: project.importKey, passphrase: project.passphrase });
     if (sameEntries(project.key.entries, entries)) return Promise.resolve(null);
     return PiiCore.buildNextKey({ previous: project.keyText, entries: entries, passphrase: project.passphrase });
   }

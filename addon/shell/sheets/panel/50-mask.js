@@ -289,7 +289,7 @@
 
     ui.setBusy('Protecting the key. This takes a few seconds...');
     var built = null, run = st.resumeRun;
-    if (project.isNew) built = await PiiCore.buildNextKey({ projectId: project.projectId, projectLabel: project.label, entries: result.entries, passphrase: project.passphrase });
+    if (project.isNew) built = await PiiCore.buildNextKey({ projectId: project.projectId, projectLabel: project.label, entries: result.entries, importKey: project.importKey, passphrase: project.passphrase });
     else if (!sameEntries(result.entries, project.key.entries)) built = await PiiCore.buildNextKey({ previous: project.keyText, entries: result.entries, passphrase: project.passphrase });
 
     var written = null, reached = null, steps = ctx.el('div', {});
