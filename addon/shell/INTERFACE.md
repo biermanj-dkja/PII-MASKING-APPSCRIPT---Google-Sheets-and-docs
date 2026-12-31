@@ -19,7 +19,7 @@ The menu, panel, project picker, passphrase screens, folders and unfinished-run 
 | `sheets/panel/vendor/*.js`, `docs/panel/vendor/*.js` | outside libraries kept in the repository; loaded before the screens |
 | `build.js`, `config/` | builds `dist/test` and `dist/production`, each with `library`, `sheets` and `docs` ready for clasp |
 
-Any `.js` file placed in `sheets/` or `docs/` becomes server code of that add-on. Any `.html` file there becomes an extra window; `/*{{panel.css}}*/` in it is replaced with the panel's styles.
+Any `.js` file placed in `sheets/` or `docs/` becomes server code of that add-on.
 
 ## Adding a workflow
 
@@ -44,7 +44,7 @@ PmuShell.registerWorkflow('restore', { async start(ctx) {} });
 | `showDone(run)` | final screen, or the workflow's own `done` |
 | `run(message, work)`, `screen`, `el`, `p`, `note`, `button`, `link` | page helpers. They never use HTML from data. |
 
-`host` methods: `info`, `readKeyRecord` (`{ record, place, problems }`), `addToKeyRecord`, `removeFromKeyRecord`, `showSharedProjectPicker`, `showThisFilePicker`.
+`host` methods: `info`, `readKeyRecord` (`{ record, place, problems }`), `addToKeyRecord`, `removeFromKeyRecord`, `showSharedProjectPicker`, `showThisFilePicker`, `showFileChooser`, `chosenFile`.
 
 To add your own, define `hostMethods_()` once in a server file in `sheets/` or `docs/`. It returns `{ name: function (args) {} }`. It cannot replace the methods above. Throw `hostError_(code, message, details)` for anything the user should read; other errors become a general message.
 
@@ -57,6 +57,10 @@ To add your own, define `hostMethods_()` once in a server file in `sheets/` or `
 - Check a new project's name against the names found in the file (`checkProjectLabel` with the masking result), because at first only general patterns can be checked.
 - Write contents to the masked file through the Sheets or Docs API with `drive.file`. `SpreadsheetApp.openById` does not work with the narrow permissions here. This adds an address to `urlFetchWhitelist`.
 - With `spreadsheets.currentonly` and `documents.currentonly`, the original can be read only with `SpreadsheetApp` and `DocumentApp`. Google says these permissions are for Apps Script services only. For anything those cannot read, such as people chips, use `showThisFilePicker` first.
+
+## Choosing another file
+
+`host('showFileChooser', { what: 'sheet' | 'doc' })` forgets any earlier choice and opens the picker. The window then tells the user to choose **Continue** in the panel. `host('chosenFile', { what })` returns `{ fileId, name }`, or `null` if nothing was chosen in the last ten minutes. The choice is kept in the user's temporary cache for that open file, because a file name can hold a student's name.
 
 ## Key record in the original
 

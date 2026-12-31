@@ -44,7 +44,19 @@ function pmuHost(method, args) {
     addToKeyRecord: function () { return changeKeyRecord_(function (r) { return KeyRecord.addOutput(r, args); }); },
     removeFromKeyRecord: function () { return changeKeyRecord_(function (r) { return KeyRecord.removeOutput(r, args); }); },
     showSharedProjectPicker: function () { return showPicker_('project', 'Open a project a colleague shared'); },
-    showThisFilePicker: function () { return showPicker_('this-file', 'Let the add-on check this file'); }
+    showThisFilePicker: function () { return showPicker_('this-file', 'Let the add-on check this file'); },
+    showFileChooser: function () {
+      var name = choiceName_(args);
+      CacheService.getUserCache().remove(name);
+      return showPicker_(args.what, args.what === 'doc' ? 'Choose a document' : 'Choose a spreadsheet');
+    },
+    saveChosenFile: function () {
+      var name = choiceName_(args);
+      if (!/^[A-Za-z0-9_-]{10,200}$/.test(args.fileId)) throw hostError_('bad-request', 'That file could not be used. Choose it again.');
+      CacheService.getUserCache().put(name, JSON.stringify({ fileId: args.fileId, name: String(args.name || '').slice(0, 300) }), 600);
+      return true;
+    },
+    chosenFile: function () { return JSON.parse(CacheService.getUserCache().get(choiceName_(args)) || 'null'); }
   };
   // Server files in sheets/ or docs/ may add methods. They cannot replace the ones above.
   if (typeof hostMethods_ === 'function') {
@@ -60,7 +72,16 @@ function pmuHost(method, args) {
   }
 }
 
-/** Opens Google's file picker. mode: 'project' (a shared project) or 'this-file' (only the open file). */
+/**
+ * Where a chosen file is kept for ten minutes: this user's own temporary cache. Not script or user
+ * properties, because a file's name can hold a student's name.
+ */
+function choiceName_(args) {
+  if (!args || (args.what !== 'sheet' && args.what !== 'doc')) throw hostError_('bad-request', 'The panel asked for an unknown kind of file.');
+  return 'chosen.' + args.what + '.' + host_().fileId();
+}
+
+/** Opens Google's file picker. mode: 'project' (a shared project), 'this-file' (only the open file), 'sheet' or 'doc'. */
 function showPicker_(mode, title) {
   var page = HtmlService.createHtmlOutputFromFile('Picker').setWidth(900).setHeight(600);
   page.append('<script>startPicker(' + JSON.stringify(mode) + ');</script>');

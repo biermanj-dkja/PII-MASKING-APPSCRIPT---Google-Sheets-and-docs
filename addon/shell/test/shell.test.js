@@ -195,21 +195,41 @@ test('an add-on can add host methods but not replace the shared ones', async () 
   assert.equal(await codeOf(open('docs').host('echo')), 'bad-request');
 });
 
+test('a chosen file is remembered only for this file, this kind and this choice', async () => {
+  const saved = new Map(), pages = [];
+  const open1 = (id) => {
+    const a = open('docs', null, id);
+    a.context.CacheService = { getUserCache: () => ({ put: (k, v) => saved.set(k, v), get: (k) => saved.get(k) || null, remove: (k) => saved.delete(k) }) };
+    const page = { setWidth: () => page, setHeight: () => page, append: (t) => pages.push(t) };
+    a.context.HtmlService = { createHtmlOutputFromFile: () => page };
+    a.context.DocumentApp.getUi = () => ({ showModalDialog() {} });
+    return a;
+  };
+  const a = open1('original_doc_001'), b = open1('original_doc_002');
+  const pick = { what: 'sheet', fileId: 'roster_file_0001', name: 'Roster' };
+  await a.host('showFileChooser', { what: 'sheet' });
+  assert.match(pages[0], /startPicker\("sheet"\)/);
+  assert.equal(await a.host('chosenFile', { what: 'sheet' }), null);
+  await a.host('saveChosenFile', pick);
+  assert.deepEqual(await a.host('chosenFile', { what: 'sheet' }), { fileId: pick.fileId, name: 'Roster' });
+  assert.equal(await a.host('chosenFile', { what: 'doc' }), null);
+  assert.equal(await b.host('chosenFile', { what: 'sheet' }), null);
+  await a.host('showFileChooser', { what: 'sheet' });
+  assert.equal(await a.host('chosenFile', { what: 'sheet' }), null);
+  assert.equal(await codeOf(a.host('showFileChooser', { what: '"x' })), 'bad-request');
+  assert.equal(await codeOf(a.host('saveChosenFile', { what: 'doc', fileId: 'x y', name: '' })), 'bad-request');
+});
+
 test('workflow files are built in, with outside libraries first, for their own add-on only', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmu-'));
   fs.mkdirSync(path.join(dir, 'src/sheets/panel/vendor'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'src/sheets/panel/vendor/z.js'), 'var VENDOR_MARK = "</script>";');
   fs.writeFileSync(path.join(dir, 'src/sheets/panel/a.js'), 'var SCREEN_MARK = 1;');
-  fs.writeFileSync(path.join(dir, 'src/sheets/Roster.html'), '<style>/*{{panel.css}}*/</style>');
   const out = build('production', { config: CONFIG, source: path.join(dir, 'src'), out: path.join(dir, 'out') });
   const sheets = fs.readFileSync(path.join(out, 'sheets/Panel.html'), 'utf8'), docs = fs.readFileSync(path.join(out, 'docs/Panel.html'), 'utf8');
   const at = ['var PmuShell', 'VENDOR_MARK = "<\\/script>"', 'SCREEN_MARK'].map((x) => sheets.indexOf(x));
   assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], String(at));
   assert.ok(!/VENDOR_MARK|SCREEN_MARK/.test(docs));
-  assert.match(fs.readFileSync(path.join(out, 'sheets/Roster.html'), 'utf8'), /--primary/);
-  assert.ok(!fs.existsSync(path.join(out, 'docs/Roster.html')));
-  fs.writeFileSync(path.join(dir, 'src/sheets/picker.html'), '');
-  assert.throws(() => build('test', { config: CONFIG, source: path.join(dir, 'src'), out: path.join(dir, 'out') }), /Rename it/);
   fs.rmSync(dir, { recursive: true });
 });
 

@@ -16,13 +16,13 @@ const { chromium } = require('playwright');
       window.gapi = { load: (n, f) => f() };
       window.google = {
         picker: {
-          ViewId: { FOLDERS: 'folders' }, Action: { PICKED: 'picked', CANCEL: 'cancel' },
+          ViewId: { FOLDERS: 'folders', SPREADSHEETS: 'spreadsheets', DOCUMENTS: 'documents' }, Action: { PICKED: 'picked', CANCEL: 'cancel' },
           DocsView: function (id) { return chain({ log: [['view', id]] }); },
           PickerBuilder: function () {
             let view, done;
             const b = new Proxy({}, { get: (t, k) => (v) => {
               if (k === 'addView') view = v; if (k === 'setCallback') done = v;
-              if (k === 'build') return { setVisible: () => { window.shown.push(view.log); setTimeout(() => done({ action: 'picked', docs: [{ id: queue.shift() }] })); } };
+              if (k === 'build') return { setVisible: () => { window.shown.push(view.log); setTimeout(() => done({ action: 'picked', docs: [{ id: queue.shift(), name: 'Name' }] })); } };
               return b;
             } });
             return b;
@@ -34,6 +34,7 @@ const { chromium } = require('playwright');
       const runner = (ok) => ({
         withSuccessHandler: (f) => runner(f), withFailureHandler: () => runner(ok),
         pmuPickerSettings: () => setTimeout(() => ok({ token: 't', appId: '1', apiKey: '', fileId: 'open-file' })),
+        pmuHost: (m, a) => { window.asked.push([m, a]); setTimeout(() => ok({ ok: true, value: true })); },
         pmuCall: (m, a) => { window.asked.push([m, a]); setTimeout(() => ok({ ok: true, value: answers[m] })); }
       });
       window.google.script.run = runner();
@@ -46,6 +47,9 @@ const { chromium } = require('playwright');
   assert.deepEqual(await page.evaluate(() => [shown.map((v) => v.find((x) => x[0] === 'setFileIds')), asked]), [[['setFileIds', 'open-file']], []]);
   page = await open('this-file', ['another']);
   await page.getByText('That is a different file').waitFor();
+  page = await open('sheet', ['roster']);
+  await page.getByText('choose "Continue" in the panel').waitFor();
+  assert.deepEqual(await page.evaluate(() => [shown[0][0], asked]), [['view', 'spreadsheets'], [['saveChosenFile', { what: 'sheet', fileId: 'roster', name: 'Name' }]]]);
   page = await open('project', ['folder', 'head']);
   await page.getByText('"Fall" is ready').waitFor();
   assert.deepEqual(await page.evaluate(() => asked), [['checkPickedFolder', { folderId: 'folder' }], ['confirmPickedRecord', { projectId: 'p', headFileId: 'head' }]]);
