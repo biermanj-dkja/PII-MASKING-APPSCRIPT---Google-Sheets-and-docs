@@ -47,7 +47,7 @@ async function save(a, r, options) {
   let written;
   const out = {
     write: async (f) => { written = await S.writeFile(a.host, f.fileId, S.planMasked(core, r.file, r.result)); if (o.afterWrite) o.afterWrite(f.fileId); },
-    verify: (f) => S.verifyMasked(core, a.host, f.fileId, r.result, written)
+    verify: async (f) => { await S.verifyMasked(core, a.host, f.fileId, r.result, written); await S.requireUnchanged(core, a.host, r.prints); }
   };
   const done = o.run ? await flow.continueRun(Object.assign({ call: a.call, host: a.host }, out), o.run)
     : await flow.saveOutput(Object.assign({ call: a.call, host: a.host, core, passphrase: PASS, project, built }, out));
@@ -179,6 +179,13 @@ test('any change to the original after review is noticed and named', async () =>
     const now = await S.readFile(a.host, await a.host('inspectSpreadsheet', {}));
     assert.deepEqual(S.changedTabs(r.prints, await S.fingerprint(core, now)), [name === 'added' ? 'the list of tabs' : '"Students"'], name);
   }
+});
+
+test('a change to the original while the masked file is written leaves the run unfinished', async () => {
+  const w = world(), b = planted(w), a = open(w, b), r = await review(a, { choices: TYPES, fix: true });
+  await assert.rejects(save(a, r, { afterWrite: () => b.tabs[0].set(2, 6, { v: 'edited meanwhile' }) }), (e) => e.pmuCode === 'changed' && /"Students"/.test(e.message));
+  assert.equal((await a.host('readKeyRecord')).record, null);
+  assert.equal((await a.call('findUnfinishedRun')).step, 'file-created');
 });
 
 test('stopped at every request while saving, a run is never complete, and finishing it gives a right copy', async () => {
