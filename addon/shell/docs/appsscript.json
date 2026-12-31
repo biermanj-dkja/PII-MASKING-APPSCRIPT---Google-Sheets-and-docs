@@ -9,7 +9,8 @@
     "https://www.googleapis.com/auth/script.external_request"
   ],
   "urlFetchWhitelist": [
-    "https://www.googleapis.com/drive/v3/files/",
+    "https://www.googleapis.com/drive/v3/",
+    "https://www.googleapis.com/upload/drive/v3/",
     "https://docs.googleapis.com/v1/documents/",
     "https://sheets.googleapis.com/v4/spreadsheets/"
   ]
