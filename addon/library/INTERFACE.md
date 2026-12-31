@@ -79,7 +79,7 @@ The library uses its own script lock, one for the whole school. It waits up to 3
 
 | Problem | What to do |
 |---|---|
-| Latest key file deleted | Nothing is lost while the project record exists. `resaveLatestKey` writes the file again. There is no button for it yet. |
+| Latest key file deleted | Nothing is lost while the project record exists. The owner opens the project under *Projects and keys*, then *More details > Check the saved key file*, which saves it again. |
 | Project record or folder deleted | Restore it from the Drive trash of the person who owns it. |
 | Record damaged or edited | Restore an earlier version with "Manage versions" in Google Drive. If that version is older than keys in use, the add-on allows restoring but not adding labels. |
 | Record gone for good | Any remaining `.pmkey.json` file can still be unlocked with the passphrase. The add-on will not rebuild a record from file names, because guessing the latest key could give one label two meanings. Start a separate project for new files. |

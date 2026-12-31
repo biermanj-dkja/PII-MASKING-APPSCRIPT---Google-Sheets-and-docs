@@ -105,9 +105,15 @@ var PmuShell = (function () {
     var active = record && record.projects.filter(function (x) { return x.active; })[0];
     // The project already used with this file comes first.
     list.sort(function (a, b) { return (active ? (b.projectId === active.projectId) - (a.projectId === active.projectId) : 0) || a.label.localeCompare(b.label); });
+    var missing = active && !list.some(function (x) { return x.projectId === active.projectId; });
     screen('Choose a project', [
       p('A project keeps one key, so the same person gets the same label in every file you add to it.'),
-      active ? note('', ['This file was last masked with "' + active.label + '". Choose it to keep the same labels, or start a separate project. The earlier record and key are kept either way.']) : null,
+      missing ? note('warn', [
+        'This file was masked with the project "' + active.label + '", but you cannot open that project\'s key.',
+        'If a colleague owns it, ask them to share the project\'s key folder with you in Google Drive. Then choose "Open a project a colleague shared".',
+        'If it is your own, look for its key folder in your Google Drive trash and restore it.',
+        'If you start a new project instead, the same person will get a different label than in the earlier masked copies.'
+      ]) : active ? note('', ['This file was last masked with "' + active.label + '". Choose it to keep the same labels, or start a separate project. The earlier record and key are kept either way.']) : null,
       list.length ? el('ul', { cls: 'projects' }, list.map(function (x) {
         var about = [x.ownedByMe ? 'Yours' : 'Shared by ' + (x.ownerName || 'a colleague')];
         if (active && x.projectId === active.projectId) about.push('used with this file');
@@ -115,10 +121,10 @@ var PmuShell = (function () {
         if (x.matchingCode) about.push('code ' + x.matchingCode);
         return el('li', {}, [el('button', { type: 'button', click: function () { showUnlock(x, next); } }, [x.label, el('span', { text: about.join(' · ') })])]);
       })) : p('You have no projects yet.', 'muted'),
-      button('Start a new project', function () { showNewProject(next); }, !list.length),
+      button('Start a new project', function () { showNewProject(next); }, !list.length && !missing),
       info.pickerReady ? button('Open a project a colleague shared', function () {
         run('Opening Google Drive...', async function () { await host('showSharedProjectPicker'); });
-      }) : null,
+      }, missing) : null,
       button('Refresh this list', function () { run('Loading your projects...', function () { return showProjects(next); }); }),
       p('To work with a colleague, share the project\'s key folder with them in Google Drive, then tell them the passphrase in person or by phone. The add-on never shares anything for you.', 'muted')
     ]);
@@ -174,9 +180,36 @@ var PmuShell = (function () {
       describeSharing(project.sharing),
       p('Anyone with this project\'s key and passphrase can see every real name in the project, including names from other files. Use separate projects for unrelated work.'),
       link('Open the key folder in Google Drive', project.folderUrl),
-      el('details', {}, [el('summary', { text: 'More details' }), p('Key version ' + project.keyVersion + ', saved ' + new Date(project.keyUpdated).toLocaleString() + '. Matching code ' + project.matchingCode + '.', 'muted')]),
+      el('details', {}, [el('summary', { text: 'More details' }), p('Key version ' + project.keyVersion + ', saved ' + new Date(project.keyUpdated).toLocaleString() + '. Matching code ' + project.matchingCode + '.', 'muted'),
+        project.sharing && project.sharing.ownedByMe ? el('div', {}, [
+          p('If a key file was deleted from the key folder, the add-on can save the latest one again.', 'muted'),
+          button('Check the saved key file', checkKeyFile)
+        ]) : null]),
       el('div', {}, [button('Lock and go back', function () { run('Loading your projects...', function () { return showProjects(); }); })])
     ]);
+  }
+
+  function checkKeyFile() {
+    run('Checking the key file...', async function () {
+      var r = await call('resaveLatestKey', { projectId: project.projectId, headFileId: project.headFileId });
+      document.getElementById('screen').appendChild(note('ok', [r.resaved ? 'The latest key file was missing or not visible to you, so it was saved again in the key folder.' : 'The latest key file is in place.']));
+    });
+  }
+
+  /**
+   * Unlocks a key file made by the older browser app, so a new project keeps its labels. The file is
+   * read in this browser only. Returns null when no file was chosen.
+   */
+  async function readOldKey() {
+    var file = document.getElementById('oldkey').files[0];
+    if (!file) return null;
+    if (file.size > 20000000) throw PmuFlow.PmuError('old-key', 'That file is too large to be a key file.');
+    var parsed = PiiCore.parseKeyFile(await file.text());
+    if (parsed.version !== 1) throw PmuFlow.PmuError('old-key', 'That key belongs to a project made with this add-on. Go back and open the project instead.');
+    var oldPassphrase = document.getElementById('oldpass').value;
+    if (parsed.protection === 'passphrase' && !oldPassphrase) throw PmuFlow.PmuError('old-key', 'That key is protected. Type its old passphrase.');
+    if (parsed.protection === 'passphrase') typedSecrets.push(oldPassphrase);
+    return PiiCore.unlockKey(parsed, oldPassphrase, {});
   }
 
   /**
@@ -191,6 +224,12 @@ var PmuShell = (function () {
       passphraseField('pass', 'New passphrase (at least 12 characters)'),
       passphraseField('pass2', 'Type it again'),
       p('Four or more random words is a good passphrase. If it is forgotten, it cannot be recovered, and neither can the names. Share it with colleagues only outside these files.', 'muted'),
+      el('details', {}, [
+        el('summary', { text: 'Keep labels from the older browser app' }),
+        p('Choose the newest .pmkey.json file you have for those files. Its labels carry over to this project. It is read in this browser and is not uploaded.', 'muted'),
+        el('label', { for: 'oldkey', text: 'Old key file' }), el('input', { type: 'file', id: 'oldkey', accept: '.json' }),
+        passphraseField('oldpass', 'Its old passphrase, if it has one')
+      ]),
       button('Continue', function () {
         run('Checking...', async function () {
           var passphrase = document.getElementById('pass').value;
@@ -200,10 +239,13 @@ var PmuShell = (function () {
           if (!typed) throw PmuFlow.PmuError('label', 'Type a project name.');
           var label = PiiCore.checkProjectLabel(typed, PiiCore.maskContext([], null));
           typedSecrets = [passphrase];
-          project = { isNew: true, projectId: PiiCore.makeProjectId(), label: label.label, passphrase: passphrase, key: null, canExtend: true };
+          var oldKey = await readOldKey();
+          // Workflows reuse key.entries, and pass importKey to buildNextKey, which refuses to drop or change an old label.
+          project = { isNew: true, projectId: PiiCore.makeProjectId(), label: label.label, passphrase: passphrase, key: oldKey, importKey: oldKey, canExtend: true };
           if (next) { await next(); return; }
           screen('Project ready', [
             label.changed ? note('warn', ['The project will be called "' + label.label + '". ' + label.reason]) : null,
+            oldKey ? note('ok', [oldKey.entries.length + ' labels from the old key will be kept. The old key file was not changed. Keep it private' + (oldKey.protection === 'none' ? ': it is not protected by a passphrase, so anyone with the file can read the names.' : '.')]) : null,
             check.spaceHint ? note('warn', [check.spaceHint]) : null,
             p('"' + label.label + '" will be saved with your first masked file. Its key folder will start out private in your My Drive.')
           ]);
