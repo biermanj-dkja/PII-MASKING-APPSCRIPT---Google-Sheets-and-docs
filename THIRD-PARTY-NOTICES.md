@@ -64,4 +64,5 @@ SOFTWARE.
 ## SheetJS Community Edition
 
 `original-app/xlsx.full.min.js` is SheetJS, under the Apache License 2.0. Its license is in
-`original-app/SheetJS-LICENSE.txt`. Nothing in `addon/core/` uses it.
+`original-app/SheetJS-LICENSE.txt`. The Sheets add-on includes the same file, version 0.20.3, in
+`addon/shell/sheets/panel/vendor/`. Nothing in `addon/core/` uses it.
